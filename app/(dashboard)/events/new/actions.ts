@@ -4,6 +4,10 @@ import { redirect } from "next/navigation";
 import slugify from "slugify";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import {
+  InvitationStorageError,
+  saveInvitationFile,
+} from "@/lib/invitations-storage";
 
 function asOptionalText(value: FormDataEntryValue | null) {
   if (typeof value !== "string") {
@@ -56,6 +60,11 @@ export async function createEventAction(formData: FormData) {
     throw new Error("Le nom de l'evenement est requis.");
   }
 
+  const invitationEntry = formData.get("invitationFile");
+  if (!(invitationEntry instanceof File) || invitationEntry.size === 0) {
+    throw new Error("Le PDF d'invitation est requis.");
+  }
+
   const slug = await createUniqueSlug(title);
 
   const rawSelectedDrinkIds = formData.get("selectedDrinkIds");
@@ -84,6 +93,7 @@ export async function createEventAction(formData: FormData) {
       title,
       slug,
       eventDate: asOptionalDate(formData.get("eventDate")),
+      startTime: asOptionalText(formData.get("startTime")),
       venue: asOptionalText(formData.get("venue")),
       description: asOptionalText(formData.get("description")),
       profileImageUrl: asOptionalText(formData.get("profileImageUrl")),
@@ -108,6 +118,23 @@ export async function createEventAction(formData: FormData) {
       id: true,
     },
   });
+
+  try {
+    const invitationFileUrl = await saveInvitationFile(
+      event.id,
+      invitationEntry,
+    );
+    await prisma.event.update({
+      where: { id: event.id },
+      data: { invitationFileUrl },
+    });
+  } catch (err) {
+    await prisma.event.delete({ where: { id: event.id } }).catch(() => {});
+    if (err instanceof InvitationStorageError) {
+      throw new Error(err.message);
+    }
+    throw new Error("Erreur lors de l'enregistrement du PDF d'invitation.");
+  }
 
   redirect(`/events/${event.id}`);
 }

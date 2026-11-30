@@ -335,7 +335,7 @@ export default function InviteConfirmationClient({ token }: { token: string }) {
   }
 
   async function handleGenerateInvitation() {
-    if (!state) {
+    if (!state?.guest.event.invitationFileUrl) {
       setError("Aucun fichier d'invitation disponible pour génération.");
       return;
     }
@@ -346,7 +346,7 @@ export default function InviteConfirmationClient({ token }: { token: string }) {
 
     try {
       await generateAndDownloadInvitation(
-        "/Invitation_Religieux_Syl_The.pdf",
+        state.guest.event.invitationFileUrl,
         guestFullName,
         state.guest.event.title,
         formatDate(state.guest.event.eventDate),

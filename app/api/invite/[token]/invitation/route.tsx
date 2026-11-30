@@ -114,7 +114,11 @@ async function fetchUploadedInvitation(
   let contentType = "";
 
   if (url.startsWith("/")) {
-    const filePath = path.join(process.cwd(), "public", url);
+    const filePath = path.join(
+      process.cwd(),
+      "public",
+      url.replace(/^\/+/, ""),
+    );
     const buffer = await readFile(filePath);
     rawBuffer = toUint8Array(buffer);
     contentType = url.endsWith(".pdf")
@@ -255,6 +259,13 @@ export async function GET(_req: Request, { params }: RouteContext) {
     );
   }
 
+  if (!guest.event.invitationFileUrl) {
+    return NextResponse.json(
+      { error: "Aucun PDF d'invitation pour cet événement." },
+      { status: 400 },
+    );
+  }
+
   const fullGuestName = `${guest.firstName} ${guest.lastName}`.trim();
   const plusOneName =
     `${guest.plusOneFirstName ?? ""} ${guest.plusOneLastName ?? ""}`.trim();
@@ -279,9 +290,7 @@ export async function GET(_req: Request, { params }: RouteContext) {
   const generatedBuffer = toUint8Array(await renderToBuffer(pdf));
   let finalBuffer = generatedBuffer;
 
-  const uploaded = await fetchUploadedInvitation(
-    "/Invitation_Religieux_Syl_The.pdf",
-  );
+  const uploaded = await fetchUploadedInvitation(guest.event.invitationFileUrl);
   if (uploaded.type === "pdf") {
     finalBuffer = await concatenatePdfs(uploaded.buffer, generatedBuffer);
   } else {

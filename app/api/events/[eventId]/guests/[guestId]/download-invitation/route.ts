@@ -22,7 +22,11 @@ function toUint8Array(input: Uint8Array | ArrayBuffer): Uint8Array {
 async function loadInvitationFile(url: string): Promise<Uint8Array | null> {
   try {
     if (url.startsWith("/")) {
-      const filePath = path.join(process.cwd(), "public", url);
+      const filePath = path.join(
+        process.cwd(),
+        "public",
+        url.replace(/^\/+/, ""),
+      );
       const buffer = await readFile(filePath);
       return toUint8Array(buffer);
     }
@@ -216,75 +220,83 @@ export async function GET(_req: Request, { params }: RouteContext) {
 
   const qrPage = await createQrCodePage(checkinUrl, displayName, tableName);
 
+  const invitationFileUrl = guest.event.invitationFileUrl;
+  if (!invitationFileUrl) {
+    return NextResponse.json(
+      { error: "Aucun PDF d'invitation pour cet événement." },
+      { status: 400 },
+    );
+  }
+
+  const invitationBuffer = await loadInvitationFile(invitationFileUrl);
+
+  if (!invitationBuffer) {
+    return NextResponse.json(
+      { error: "Impossible de charger le PDF d'invitation." },
+      { status: 404 },
+    );
+  }
+
   let finalPdf: Uint8Array;
 
-  const invitationBuffer = await loadInvitationFile(
-    "/Invitation_Religieux_Syl_The.pdf",
-  );
+  try {
+    let modifiedBuffer = invitationBuffer;
 
-  if (invitationBuffer) {
     try {
-      let modifiedBuffer = invitationBuffer;
-
-      try {
-        const doc = await PDFDocument.load(invitationBuffer);
-        const placeholders: Placeholder[] = [
-          {
-            pageIndex: 1,
-            type: "NOM" as const,
-            y: 577,
-            fontSize: 30,
-            align: "center",
-          },
-          {
-            pageIndex: 1,
-            type: "TABLE" as const,
-            x: 258,
-            y: 378,
-            fontSize: 30,
-          },
-        ];
-        await replacePlaceholders(doc, placeholders, displayName, tableName);
-        modifiedBuffer = toUint8Array(await doc.save());
-      } catch {
-        // pdf-lib failed; proceed with original buffer
-      }
-
-      const invitationDoc = await PDFDocument.load(modifiedBuffer);
-      const isPdf = invitationDoc.getPageCount() > 0;
-      if (isPdf) {
-        finalPdf = await concatenatePdfs(modifiedBuffer, qrPage);
-      } else {
-        finalPdf = qrPage;
-      }
+      const doc = await PDFDocument.load(invitationBuffer);
+      const placeholders: Placeholder[] = [
+        {
+          pageIndex: 1,
+          type: "NOM" as const,
+          y: 577,
+          fontSize: 30,
+          align: "center",
+        },
+        {
+          pageIndex: 1,
+          type: "TABLE" as const,
+          x: 258,
+          y: 378,
+          fontSize: 30,
+        },
+      ];
+      await replacePlaceholders(doc, placeholders, displayName, tableName);
+      modifiedBuffer = toUint8Array(await doc.save());
     } catch {
-      try {
-        const imgPdf = await PDFDocument.create();
-        const imgPage = imgPdf.addPage([A4_WIDTH, A4_HEIGHT]);
-        let embedded: any;
-        try {
-          embedded = await imgPdf.embedJpg(invitationBuffer);
-        } catch {
-          embedded = await imgPdf.embedPng(invitationBuffer);
-        }
-        const { width, height } = embedded.scaleToFit(
-          A4_WIDTH - 64,
-          A4_HEIGHT - 64,
-        );
-        imgPage.drawImage(embedded, {
-          x: 32,
-          y: A4_HEIGHT - height - 32,
-          width,
-          height,
-        });
-        const imgPdfBytes = toUint8Array(await imgPdf.save());
-        finalPdf = await concatenatePdfs(imgPdfBytes, qrPage);
-      } catch {
-        finalPdf = qrPage;
-      }
+      // pdf-lib failed; proceed with original buffer
     }
-  } else {
-    finalPdf = qrPage;
+
+    const invitationDoc = await PDFDocument.load(modifiedBuffer);
+    if (invitationDoc.getPageCount() > 0) {
+      finalPdf = await concatenatePdfs(modifiedBuffer, qrPage);
+    } else {
+      finalPdf = qrPage;
+    }
+  } catch {
+    try {
+      const imgPdf = await PDFDocument.create();
+      const imgPage = imgPdf.addPage([A4_WIDTH, A4_HEIGHT]);
+      let embedded: Awaited<ReturnType<typeof imgPdf.embedJpg>>;
+      try {
+        embedded = await imgPdf.embedJpg(invitationBuffer);
+      } catch {
+        embedded = await imgPdf.embedPng(invitationBuffer);
+      }
+      const { width, height } = embedded.scaleToFit(
+        A4_WIDTH - 64,
+        A4_HEIGHT - 64,
+      );
+      imgPage.drawImage(embedded, {
+        x: 32,
+        y: A4_HEIGHT - height - 32,
+        width,
+        height,
+      });
+      const imgPdfBytes = toUint8Array(await imgPdf.save());
+      finalPdf = await concatenatePdfs(imgPdfBytes, qrPage);
+    } catch {
+      finalPdf = qrPage;
+    }
   }
 
   const filename = `invitation-${guestName.replace(/\s+/g, "-").toLowerCase()}.pdf`;

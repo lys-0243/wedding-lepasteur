@@ -146,41 +146,46 @@ function FileUploadSlot({
   return (
     <div className="grid gap-1.5">
       <span className="text-sm font-semibold text-slate-700">{label}</span>
+      <p className="text-xs text-slate-500">
+        Votre design doit mentionner &quot;NOM&quot; et &quot;TABLE&quot; pour
+        personnaliser les invitations. PDF uniquement.
+      </p>
 
       <input
         ref={inputRef}
         type="file"
-        accept=".pdf,image/png,image/jpeg"
+        accept="application/pdf,.pdf"
         className="hidden"
         onChange={onChange}
       />
 
       {value ? (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-[#DCE2ED] bg-white p-3">
-          <div className="flex items-center gap-3">
-            <FileText className="h-6 w-6 text-slate-600" />
+          <div className="flex min-w-0 items-center gap-3">
+            <FileText className="h-6 w-6 shrink-0 text-slate-600" />
             <a
               href={value}
               target="_blank"
               rel="noreferrer"
-              className="text-sm font-medium text-slate-700 underline"
+              className="truncate text-sm font-medium text-slate-700 underline"
             >
-              Ouvrir l'invitation
+              Ouvrir le PDF d&apos;invitation
             </a>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
               disabled={uploading}
-              className="rounded-md bg-white/90 px-2 py-1 text-[0.65rem] font-semibold text-slate-700 shadow hover:bg-white transition-colors"
+              className="rounded-md bg-white px-2 py-1 text-[0.65rem] font-semibold text-slate-700 shadow hover:bg-slate-50 transition-colors disabled:opacity-60"
             >
-              Changer
+              {uploading ? "Upload..." : "Changer"}
             </button>
             <button
               type="button"
               onClick={onClear}
-              className="rounded-md bg-red-50 px-2 py-1 text-[0.65rem] font-semibold text-red-700 shadow hover:bg-red-100 transition-colors"
+              disabled={uploading}
+              className="rounded-md bg-red-50 px-2 py-1 text-[0.65rem] font-semibold text-red-700 shadow hover:bg-red-100 transition-colors disabled:opacity-60"
             >
               Supprimer
             </button>
@@ -191,16 +196,17 @@ function FileUploadSlot({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={uploading}
-          className=" px-6 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#B7C4E0] bg-white py-7 text-slate-400 transition-all hover:border-[#534AB7] hover:text-[#534AB7] hover:bg-[#EEF3FF] cursor-pointer disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#B7C4E0] bg-white py-7 text-slate-400 transition-all hover:border-[#534AB7] hover:text-[#534AB7] hover:bg-[#EEF3FF] cursor-pointer disabled:opacity-60"
         >
           {uploading ? (
             <Loader2 className="h-5 w-5 animate-spin text-[#534AB7]" />
           ) : (
-            <span className="text-xs font-semibold">
-              Ajouter un fichier d'invitation, votre design doit mentionner une
-              mention "NOM" et "TABLE" pour que nous puissions personnaliser les
-              invitations.
-            </span>
+            <>
+              <FileText className="h-5 w-5" />
+              <span className="text-xs font-semibold">
+                Ajouter le PDF d&apos;invitation
+              </span>
+            </>
           )}
         </button>
       )}
@@ -434,7 +440,7 @@ export function EditEventForm({
 
       <div className="grid gap-4">
         <FileUploadSlot
-          label="Fichier d'invitation (PDF ou image)"
+          label="PDF d'invitation"
           fieldName="invitationFileUrl"
           value={invitationFileUrl}
           uploading={uploadingField === "invitationFileUrl"}

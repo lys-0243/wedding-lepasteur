@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { ImagePlus, Loader2, X } from "lucide-react";
+import { FileText, ImagePlus, Loader2, X } from "lucide-react";
 
 type NewEventFormProps = {
   action: (formData: FormData) => Promise<void>;
@@ -119,9 +119,13 @@ function ImageUploadSlot({
 export function NewEventForm({ action, catalogDrinks }: NewEventFormProps) {
   const [profileImageUrl, setProfileImageUrl] = useState("");
   const [coverImageUrl, setCoverImageUrl] = useState("");
+  const [invitationFileName, setInvitationFileName] = useState<string | null>(
+    null,
+  );
   const [uploadingField, setUploadingField] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [selectedDrinkIds, setSelectedDrinkIds] = useState<string[]>([]);
+  const invitationInputRef = useRef<HTMLInputElement>(null);
 
   function toggleDrink(drinkId: string) {
     setSelectedDrinkIds((prev) =>
@@ -179,6 +183,25 @@ export function NewEventForm({ action, catalogDrinks }: NewEventFormProps) {
     const file = e.target.files?.[0];
     if (file) void uploadFile(file, setCoverImageUrl, "coverImageUrl");
     e.target.value = "";
+  };
+
+  const handleInvitationChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setInvitationFileName(null);
+      return;
+    }
+    if (
+      file.type !== "application/pdf" &&
+      !file.name.toLowerCase().endsWith(".pdf")
+    ) {
+      setUploadError("Seuls les fichiers PDF sont acceptés pour l'invitation.");
+      e.target.value = "";
+      setInvitationFileName(null);
+      return;
+    }
+    setUploadError(null);
+    setInvitationFileName(file.name);
   };
 
   return (
@@ -277,6 +300,71 @@ export function NewEventForm({ action, catalogDrinks }: NewEventFormProps) {
         />
       </div>
 
+      <div className="grid gap-1.5">
+        <label
+          htmlFor="invitationFile"
+          className="text-sm font-semibold text-slate-700"
+        >
+          PDF d&apos;invitation
+        </label>
+        <p className="text-xs text-slate-500">
+          Votre design doit mentionner &quot;NOM&quot; et &quot;TABLE&quot; pour
+          personnaliser les invitations. Obligatoire.
+        </p>
+        <input
+          ref={invitationInputRef}
+          id="invitationFile"
+          name="invitationFile"
+          type="file"
+          accept="application/pdf,.pdf"
+          required
+          className="hidden"
+          onChange={handleInvitationChange}
+        />
+        {invitationFileName ? (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-[#DCE2ED] bg-white p-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <FileText className="h-6 w-6 shrink-0 text-slate-600" />
+              <span className="truncate text-sm font-medium text-slate-700">
+                {invitationFileName}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => invitationInputRef.current?.click()}
+                className="rounded-md bg-white px-2 py-1 text-[0.65rem] font-semibold text-slate-700 shadow hover:bg-slate-50 transition-colors"
+              >
+                Changer
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInvitationFileName(null);
+                  if (invitationInputRef.current) {
+                    invitationInputRef.current.value = "";
+                  }
+                }}
+                className="rounded-md bg-red-50 px-2 py-1 text-[0.65rem] font-semibold text-red-700 shadow hover:bg-red-100 transition-colors"
+              >
+                Supprimer
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => invitationInputRef.current?.click()}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#B7C4E0] bg-white py-7 text-slate-400 transition-all hover:border-[#534AB7] hover:text-[#534AB7] hover:bg-[#EEF3FF] cursor-pointer"
+          >
+            <FileText className="h-5 w-5" />
+            <span className="text-xs font-semibold">
+              Ajouter le PDF d&apos;invitation
+            </span>
+          </button>
+        )}
+      </div>
+
       {uploadError && (
         <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
           {uploadError}
@@ -284,7 +372,9 @@ export function NewEventForm({ action, catalogDrinks }: NewEventFormProps) {
       )}
 
       <div className="pt-2">
-        <SubmitButton disabled={Boolean(uploadingField)} />
+        <SubmitButton
+          disabled={Boolean(uploadingField) || !invitationFileName}
+        />
       </div>
     </form>
   );
